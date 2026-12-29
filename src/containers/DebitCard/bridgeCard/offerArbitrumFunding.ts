@@ -1,5 +1,6 @@
 import { isAddress, ZeroAddress } from 'ethers';
 import { Alert, Linking } from 'react-native';
+import { ConnectionTypes } from '../../../constants/enum';
 
 const fundingRoutes = {
   swap: 'https://www.bitpont.com/swap/arbitrum/eth/usdc/#swap-workspace',
@@ -7,7 +8,19 @@ const fundingRoutes = {
     'https://www.bitpont.com/bridge/polygon/usdc/arbitrum/usdc/#bridgeTicket',
 };
 
-export function isFundingAddress(address: string) {
+export function isFundingAddress(
+  address: string,
+  connectionType: ConnectionTypes | null,
+) {
+  // The wallet context can still hold an EVM address during login.
+  if (
+    !connectionType ||
+    connectionType === ConnectionTypes.SOCIAL_LOGIN_SOLANA ||
+    !Object.values(ConnectionTypes).includes(connectionType)
+  ) {
+    return false;
+  }
+
   return (
     /^0x[0-9a-fA-F]{40}$/.test(address) &&
     address !== ZeroAddress &&

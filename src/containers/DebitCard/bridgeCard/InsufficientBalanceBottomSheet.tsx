@@ -226,16 +226,11 @@ const InsufficientBalanceBottomSheetContent: React.FC<
   const { t } = useTranslation();
   const hdWalletContext = useContext(HdWalletContext) as HdWalletContextDef;
   const [connectionType, setConnectionType] = useState<ConnectionTypes | null>(
-    ConnectionTypes.SEED_PHRASE,
+    null,
   );
   const ethereumAddress = get(
     hdWalletContext,
     'state.wallet.ethereum.address',
-    '',
-  );
-  const solanaAddress = get(
-    hdWalletContext,
-    'state.wallet.solana.wallets[0].address',
     '',
   );
 
@@ -249,7 +244,7 @@ const InsufficientBalanceBottomSheetContent: React.FC<
       ? selectedNetwork
       : availableChains[0] ?? CHAIN_ETH;
   const selectedChain = getChainDataWithAddress(
-    connectionType === ConnectionTypes.SOCIAL_LOGIN_SOLANA && solanaAddress
+    connectionType === ConnectionTypes.SOCIAL_LOGIN_SOLANA
       ? CHAIN_SOLANA
       : network,
   );
@@ -257,7 +252,7 @@ const InsufficientBalanceBottomSheetContent: React.FC<
   const fundingAddress =
     selectedChain.backendName === CHAIN_ARBITRUM.backendName &&
     selectedChain.address === ethereumAddress &&
-    isFundingAddress(selectedChain.address)
+    isFundingAddress(selectedChain.address, connectionType)
       ? selectedChain.address
       : null;
   const activeFunding = React.useRef<{ address: string } | null>(null);
@@ -391,9 +386,9 @@ const InsufficientBalanceBottomSheetContent: React.FC<
   };
 
   useEffect(() => {
-    void getConnectionType().then(type => {
-      if (type) setConnectionType(type);
-    });
+    void getConnectionType()
+      .then(setConnectionType)
+      .catch(() => setConnectionType(null));
   }, []);
 
   return (
