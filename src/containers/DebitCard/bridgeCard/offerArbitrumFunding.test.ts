@@ -63,3 +63,14 @@ it('does not open a stale chooser or follow its links after a wallet change', ()
   buttons?.[2].onPress?.();
   expect(Linking.openURL).not.toHaveBeenCalled();
 });
+
+it('ignores a browser failure once the wallet or sheet changes', async () => {
+  let current = true;
+  offerArbitrumFunding(() => current);
+  jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error('Unavailable'));
+  jest.mocked(Alert.alert).mock.calls[0][2]?.[2].onPress?.();
+  current = false;
+  await Promise.resolve();
+  expect(Linking.openURL).toHaveBeenCalledTimes(1);
+  expect(Alert.alert).toHaveBeenCalledTimes(1);
+});

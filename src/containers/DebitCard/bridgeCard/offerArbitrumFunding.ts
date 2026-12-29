@@ -21,9 +21,11 @@ export function offerArbitrumFunding(isCurrent: () => boolean) {
   // A native alert can outlive the account, network or sheet that opened it.
   function openFundingRoute(route: keyof typeof fundingRoutes) {
     if (!isCurrent()) return;
-    Linking.openURL(fundingRoutes[route]).catch(() =>
-      Alert.alert('Could not open Bitpont', 'Try again or use Copy Address.'),
-    );
+    Linking.openURL(fundingRoutes[route]).catch(() => {
+      if (isCurrent()) {
+        Alert.alert('Could not open Bitpont', 'Try again or use Copy Address.');
+      }
+    });
   }
 
   Alert.alert(
