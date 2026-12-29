@@ -37,7 +37,7 @@ import { showToast } from '../../utilities/toastUtility';
 import Button from '../../../components/v2/button';
 import { ButtonType, ConnectionTypes } from '../../../constants/enum';
 import { getConnectionType } from '../../../core/asyncStorage';
-import { offerArbitrumFunding } from './offerArbitrumFunding';
+import { isFundingAddress, offerArbitrumFunding } from './offerArbitrumFunding';
 
 interface InsufficientBalanceBottomSheetContentProps {
   minAmount: number;
@@ -260,6 +260,20 @@ const InsufficientBalanceBottomSheetContent: React.FC<
 
   const [selectedChain, setSelectedChain] =
     useState<UserChain>(getDefaultChain());
+
+  const fundingAddress =
+    selectedChain.backendName === CHAIN_ARBITRUM.backendName &&
+    selectedChain.address === ethereumAddress &&
+    isFundingAddress(selectedChain.address)
+      ? selectedChain.address
+      : null;
+  const activeFundingAddress = React.useRef(fundingAddress);
+  React.useLayoutEffect(() => {
+    activeFundingAddress.current = fundingAddress;
+    return () => {
+      activeFundingAddress.current = null;
+    };
+  }, [fundingAddress]);
 
   const [showChainSelector, setShowChainSelector] = useState(false);
   const [dropdownPos, setDropdownPos] = useState({
@@ -553,17 +567,20 @@ const InsufficientBalanceBottomSheetContent: React.FC<
               titleStyle='text-[14px] ml-[8px]'
             />
           </CyDView>
-          {selectedChain.backendName === CHAIN_ARBITRUM.backendName &&
-            selectedChain.address === ethereumAddress && (
-              <CyDTouchView
-                accessibilityRole='button'
-                className='mt-[12px] py-[12px]'
-                onPress={offerArbitrumFunding}>
-                <CyDText className='text-blue-400 text-[14px] text-center'>
-                  Get USDC on Arbitrum One via Bitpont
-                </CyDText>
-              </CyDTouchView>
-            )}
+          {fundingAddress && (
+            <CyDTouchView
+              accessibilityRole='button'
+              className='mt-[12px] py-[12px]'
+              onPress={() =>
+                offerArbitrumFunding(
+                  () => activeFundingAddress.current === fundingAddress,
+                )
+              }>
+              <CyDText className='text-blue-400 text-[14px] text-center'>
+                Get USDC on Arbitrum One via Bitpont
+              </CyDText>
+            </CyDTouchView>
+          )}
         </CyDView>
       ) : (
         <CyDView className='items-center mb-[20px] py-[32px]'>

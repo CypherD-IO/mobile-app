@@ -1,5 +1,5 @@
 import { Alert, Linking } from 'react-native';
-import { offerArbitrumFunding } from './offerArbitrumFunding';
+import { isFundingAddress, offerArbitrumFunding } from './offerArbitrumFunding';
 
 jest.mock('react-native', () => ({
   Alert: { alert: jest.fn() },
@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 it('discloses fees and needs a separate choice before leaving the app', () => {
-  offerArbitrumFunding();
+  offerArbitrumFunding(() => true);
   const [, message, buttons] = jest.mocked(Alert.alert).mock.calls[0];
   expect(message).toMatch(/fees/);
   expect(buttons?.[0]).toEqual({ text: 'Cancel', style: 'cancel' });
@@ -20,7 +20,7 @@ it('discloses fees and needs a separate choice before leaving the app', () => {
 });
 
 it('opens only the selected static URL and handles browser failure', async () => {
-  offerArbitrumFunding();
+  offerArbitrumFunding(() => true);
   const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
   buttons?.[1].onPress?.();
   expect(Linking.openURL).toHaveBeenCalledWith(
@@ -37,4 +37,29 @@ it('opens only the selected static URL and handles browser failure', async () =>
     'Could not open Bitpont',
     expect.any(String),
   );
+});
+
+it('requires a valid non-zero EVM receiving address', () => {
+  expect(isFundingAddress('0x' + '1'.repeat(40))).toBe(true);
+  for (const address of [
+    '',
+    '0x1234',
+    '0x' + 'z'.repeat(40),
+    '0x' + '0'.repeat(40),
+  ]) {
+    expect(isFundingAddress(address)).toBe(false);
+  }
+});
+
+it('does not open a stale chooser or follow its links after a wallet change', () => {
+  let current = false;
+  offerArbitrumFunding(() => current);
+  expect(Alert.alert).not.toHaveBeenCalled();
+  current = true;
+  offerArbitrumFunding(() => current);
+  const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+  current = false;
+  buttons?.[1].onPress?.();
+  buttons?.[2].onPress?.();
+  expect(Linking.openURL).not.toHaveBeenCalled();
 });

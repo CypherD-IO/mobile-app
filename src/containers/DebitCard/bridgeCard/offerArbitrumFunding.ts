@@ -1,3 +1,4 @@
+import { isAddress, ZeroAddress } from 'ethers';
 import { Alert, Linking } from 'react-native';
 
 const fundingRoutes = {
@@ -6,16 +7,28 @@ const fundingRoutes = {
     'https://www.bitpont.com/bridge/polygon/usdc/arbitrum/usdc/#bridgeTicket',
 };
 
-function openFundingRoute(route: keyof typeof fundingRoutes) {
-  Linking.openURL(fundingRoutes[route]).catch(() =>
-    Alert.alert('Could not open Bitpont', 'Try again or use Copy Address.'),
+export function isFundingAddress(address: string) {
+  return (
+    /^0x[0-9a-fA-F]{40}$/.test(address) &&
+    address !== ZeroAddress &&
+    isAddress(address)
   );
 }
 
-export function offerArbitrumFunding() {
+export function offerArbitrumFunding(isCurrent: () => boolean) {
+  if (!isCurrent()) return;
+
+  // A native alert can outlive the account, network or sheet that opened it.
+  function openFundingRoute(route: keyof typeof fundingRoutes) {
+    if (!isCurrent()) return;
+    Linking.openURL(fundingRoutes[route]).catch(() =>
+      Alert.alert('Could not open Bitpont', 'Try again or use Copy Address.'),
+    );
+  }
+
   Alert.alert(
     'Open Bitpont for Arbitrum USDC?',
-    'This external service may earn fees. Verify the wallet address and costs before signing. Return here to fund your card separately.',
+    'Bitpont may earn fees. Check the receiving wallet, native USDC on Arbitrum One and fees before signing. Keep ETH for gas. Return here to fund your card separately.',
     [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Swap ETH on Arbitrum', onPress: () => openFundingRoute('swap') },
