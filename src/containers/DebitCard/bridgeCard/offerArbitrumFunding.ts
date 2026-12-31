@@ -4,6 +4,7 @@ import { ConnectionTypes } from '../../../constants/enum';
 
 const fundingRoutes = {
   swap: 'https://www.bitpont.com/swap/arbitrum/eth/usdc/#swap-workspace',
+  bnb: 'https://www.bitpont.com/bridge/evm-56/usdc/arbitrum/usdc/#bridgeTicket',
   bridge:
     'https://www.bitpont.com/bridge/polygon/usdc/arbitrum/usdc/#bridgeTicket',
 };
@@ -48,8 +49,20 @@ export function offerArbitrumFunding(isCurrent: () => boolean) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Swap ETH on Arbitrum', onPress: () => openFundingRoute('swap') },
       {
-        text: 'Bridge USDC from Polygon',
-        onPress: () => openFundingRoute('bridge'),
+        text: 'Bridge USDC',
+        onPress: () => {
+          if (!isCurrent()) return;
+          Alert.alert(
+            'Choose your USDC source',
+            'Use Binance-Peg USDC on BNB Smart Chain. Keep BNB or POL for source gas.',
+            [
+              { text: 'Polygon', onPress: () => openFundingRoute('bridge') },
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'BNB Smart Chain', onPress: () => openFundingRoute('bnb') },
+            ],
+            { cancelable: true },
+          );
+        },
       },
     ],
     { cancelable: true },

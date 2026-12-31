@@ -29,6 +29,7 @@ it('opens only the selected static URL and handles browser failure', async () =>
   );
   jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error('Unavailable'));
   buttons?.[2].onPress?.();
+  jest.mocked(Alert.alert).mock.calls[1][2]?.[0].onPress?.();
   await Promise.resolve();
   expect(Linking.openURL).toHaveBeenLastCalledWith(
     'https://www.bitpont.com/bridge/polygon/usdc/arbitrum/usdc/#bridgeTicket',
@@ -83,8 +84,9 @@ it('ignores a browser failure once the wallet or sheet changes', async () => {
   offerArbitrumFunding(() => current);
   jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error('Unavailable'));
   jest.mocked(Alert.alert).mock.calls[0][2]?.[2].onPress?.();
+  jest.mocked(Alert.alert).mock.calls[1][2]?.[2].onPress?.();
   current = false;
   await Promise.resolve();
   expect(Linking.openURL).toHaveBeenCalledTimes(1);
-  expect(Alert.alert).toHaveBeenCalledTimes(1);
+  expect(Alert.alert).toHaveBeenCalledTimes(2);
 });
