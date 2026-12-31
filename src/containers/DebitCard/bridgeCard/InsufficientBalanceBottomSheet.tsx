@@ -37,6 +37,7 @@ import { showToast } from '../../utilities/toastUtility';
 import Button from '../../../components/v2/button';
 import { ButtonType, ConnectionTypes } from '../../../constants/enum';
 import { getConnectionType } from '../../../core/asyncStorage';
+import { isFundingAddress, offerArbitrumFunding } from './offerArbitrumFunding';
 
 interface InsufficientBalanceBottomSheetContentProps {
   minAmount: number;
@@ -79,7 +80,7 @@ const modalDropdownStyles = StyleSheet.create({
 
 interface ChainSelectorProps {
   selectedChain: UserChain;
-  setSelectedChain: (chain: UserChain) => void;
+  setSelectedChain: (chain: Chain) => void;
   showChainSelector: boolean;
   setShowChainSelector: (show: boolean) => void;
   dropdownPos: {
@@ -95,7 +96,6 @@ interface ChainSelectorProps {
     height: number;
   }) => void;
   selectorRef: React.RefObject<any>;
-  getChainDataWithAddress: (chain: Chain) => UserChain;
   availableChains: Chain[];
 }
 
@@ -107,7 +107,6 @@ const ChainSelector: React.FC<ChainSelectorProps> = ({
   dropdownPos,
   setDropdownPos,
   selectorRef,
-  getChainDataWithAddress,
   availableChains,
 }) => {
   // When opening, measure the selector position on screen
@@ -173,15 +172,18 @@ const ChainSelector: React.FC<ChainSelectorProps> = ({
               showsVerticalScrollIndicator={true}
               nestedScrollEnabled={true}>
               {availableChains.length > 0 ? (
-                availableChains.map((chain: any, index: number) => {
-                  const chainData = getChainDataWithAddress(chain);
+                availableChains.map((chain, index) => {
                   const isSelected = selectedChain?.id === chain.id;
                   return (
                     <CyDTouchView
                       key={chain.id}
-                      className={`flex-row items-center px-[18px] py-[14px] ${availableChains.length - 1 === index ? '' : 'border-b border-base150'}`}
+                      className={`flex-row items-center px-[18px] py-[14px] ${
+                        availableChains.length - 1 === index
+                          ? ''
+                          : 'border-b border-base150'
+                      }`}
                       onPress={() => {
-                        setSelectedChain(chainData);
+                        setSelectedChain(chain);
                         setShowChainSelector(false);
                       }}>
                       <CyDFastImage
@@ -224,41 +226,49 @@ const InsufficientBalanceBottomSheetContent: React.FC<
   const { t } = useTranslation();
   const hdWalletContext = useContext(HdWalletContext) as HdWalletContextDef;
   const [connectionType, setConnectionType] = useState<ConnectionTypes | null>(
-    ConnectionTypes.SEED_PHRASE,
+    null,
   );
   const ethereumAddress = get(
     hdWalletContext,
     'state.wallet.ethereum.address',
     '',
   );
-  const solanaAddress = get(
-    hdWalletContext,
-    'state.wallet.solana.wallets[0].address',
-    '',
+
+  // Resolve the QR, copy, share and funding actions from the current wallet.
+  const [selectedNetwork, setSelectedChain] = useState<Chain | null>(null);
+  const availableChains = FUNDING_CHAINS.filter(
+    chain => !!getChainDataWithAddress(chain).address,
+  );
+  const network =
+    selectedNetwork && availableChains.includes(selectedNetwork)
+      ? selectedNetwork
+      : availableChains[0] ?? CHAIN_ETH;
+  const selectedChain = getChainDataWithAddress(
+    connectionType === ConnectionTypes.SOCIAL_LOGIN_SOLANA
+      ? CHAIN_SOLANA
+      : network,
   );
 
-  // Default to Ethereum if available, otherwise Solana if available
-  const getDefaultChain = (): UserChain => {
-    if (ethereumAddress) {
-      return {
-        ...CHAIN_ETH,
-        address: ethereumAddress,
-      };
-    } else if (solanaAddress) {
-      return {
-        ...CHAIN_SOLANA,
-        address: solanaAddress,
-      };
-    }
-    // Fallback to Ethereum even if no address (will show as unavailable)
-    return {
-      ...CHAIN_ETH,
-      address: '',
+  const fundingAddress =
+    selectedChain.backendName === CHAIN_ARBITRUM.backendName &&
+    selectedChain.address === ethereumAddress &&
+    isFundingAddress(selectedChain.address, connectionType)
+      ? selectedChain.address
+      : null;
+  const activeFunding = React.useRef<{ address: string } | null>(null);
+  React.useLayoutEffect(() => {
+    activeFunding.current = fundingAddress ? { address: fundingAddress } : null;
+    return () => {
+      activeFunding.current = null;
     };
-  };
+  }, [fundingAddress]);
 
-  const [selectedChain, setSelectedChain] =
-    useState<UserChain>(getDefaultChain());
+  const openFunding = () => {
+    const selection = activeFunding.current;
+    if (!selection || selection.address !== fundingAddress) return;
+    // Returning to the same address must not revive an earlier native alert.
+    offerArbitrumFunding(() => activeFunding.current === selection);
+  };
 
   const [showChainSelector, setShowChainSelector] = useState(false);
   const [dropdownPos, setDropdownPos] = useState({
@@ -268,9 +278,6 @@ const InsufficientBalanceBottomSheetContent: React.FC<
     height: 0,
   });
   const selectorRef = React.useRef<any>(null);
-
-  // Filter available chains - only show chains with addresses
-  const [availableChains, setAvailableChains] = useState<Chain[]>([]);
 
   /**
    * Get chain data with address for a specific chain
@@ -378,56 +385,10 @@ const InsufficientBalanceBottomSheetContent: React.FC<
     );
   };
 
-  /**
-   * Filter chains to only show those with available addresses
-   * Prevents showing chains that aren't available (e.g., WalletConnect only has Ethereum)
-   */
-  const filterAvailableChains = (): Chain[] => {
-    const chains: Chain[] = [];
-
-    for (const chain of FUNDING_CHAINS) {
-      const chainData = getChainDataWithAddress(chain);
-      // Only include chains that have an address
-      if (chainData.address && chainData.address.length > 0) {
-        chains.push(chain);
-      }
-    }
-
-    return chains;
-  };
-
   useEffect(() => {
-    // Filter available chains based on wallet context
-    const filtered = filterAvailableChains();
-    setAvailableChains(filtered);
-
-    // Set connection type and default chain
-    void getConnectionType().then(_connectionType => {
-      if (_connectionType) {
-        setConnectionType(_connectionType);
-
-        if (
-          _connectionType === ConnectionTypes.SOCIAL_LOGIN_SOLANA &&
-          solanaAddress
-        ) {
-          // Social login Solana: default to Solana
-          setSelectedChain({
-            ...CHAIN_SOLANA,
-            address: solanaAddress,
-          });
-        } else if (ethereumAddress) {
-          // All other cases: default to Ethereum if available
-          setSelectedChain({
-            ...CHAIN_ETH,
-            address: ethereumAddress,
-          });
-        } else if (filtered.length > 0) {
-          // Fallback: use first available chain
-          const firstChain = getChainDataWithAddress(filtered[0]);
-          setSelectedChain(firstChain);
-        }
-      }
-    });
+    void getConnectionType()
+      .then(setConnectionType)
+      .catch(() => setConnectionType(null));
   }, []);
 
   return (
@@ -464,7 +425,6 @@ const InsufficientBalanceBottomSheetContent: React.FC<
             dropdownPos={dropdownPos}
             setDropdownPos={setDropdownPos}
             selectorRef={selectorRef}
-            getChainDataWithAddress={getChainDataWithAddress}
             availableChains={availableChains}
           />
         )}
@@ -552,6 +512,16 @@ const InsufficientBalanceBottomSheetContent: React.FC<
               titleStyle='text-[14px] ml-[8px]'
             />
           </CyDView>
+          {fundingAddress && (
+            <CyDTouchView
+              accessibilityRole='button'
+              className='mt-[12px] py-[12px]'
+              onPress={openFunding}>
+              <CyDText className='text-blue-400 text-[14px] text-center'>
+                Get USDC on Arbitrum One via Bitpont
+              </CyDText>
+            </CyDTouchView>
+          )}
         </CyDView>
       ) : (
         <CyDView className='items-center mb-[20px] py-[32px]'>
